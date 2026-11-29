@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Restaurant Log</title>
+<meta name="theme-color" content="#d6372c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Restaurant Log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, quick, personal; a regular's notebook, not a review site
+   IDEA: the diner guest check: every place is a check with what you ordered and a tally
+   PICTURE: the live stack of checks itself, under a ketchup-red band
+   COLOUR and TYPE: tomato red, mustard stars, paper white / warm charcoal at night; Rubik 800 + Rubik
+   LAYOUT: red band with title, counts and tabs; search + sort; stacked checks; floating add button */
+:root{color-scheme:light dark;--bg:light-dark(#fffdf9,#17120f);--ink:light-dark(#1c1714,#f4ece3);--mute:light-dark(#6b625b,#b3a89e);--card:light-dark(#ffffff,#211a16);--line:light-dark(#eadfd3,#3b3029);--rule:light-dark(#f3ebe1,#2a221d);--red:light-dark(#d6372c,#c2342a);--mus:#f2b632;--soft:light-dark(#fbefe2,#2b221d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto}
+.top{background:var(--red);color:#fff;padding:28px max(5vw,16px) 0}
+h1{font:800 clamp(32px,8vw,48px)/1.05 Rubik,system-ui,sans-serif;margin:0 0 6px;text-wrap:balance;letter-spacing:-.01em}
+.stats{margin:0 0 20px;font-size:16px;opacity:.95}
+.tabs{display:flex;gap:6px}
+.tabs button{flex:1;min-height:50px;border:0;border-radius:14px 14px 0 0;background:rgba(255,255,255,.17);color:#fff;font-weight:700;font-size:16px}
+.tabs button span{font-weight:500;opacity:.8}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:16px max(5vw,16px) 130px}
+.tools{display:grid;gap:10px;margin-bottom:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input,select,textarea{font:16px Rubik,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;min-height:46px;width:100%}
+textarea{min-height:84px;resize:vertical}
+.from{display:flex;align-items:center;gap:8px;min-height:44px;border:1.5px dashed var(--line);background:transparent;border-radius:12px;padding:8px 12px;text-align:left;color:var(--mute)}
+.from b{color:var(--ink);font-weight:500}
+.banner{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.banner button{border:0;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;min-height:40px;font-weight:500}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.check{background:var(--card);border:1px solid var(--line);border-top:3px dashed var(--line);border-radius:6px;box-shadow:0 2px 0 var(--line)}
+.chead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;border:0;background:none;text-align:left;padding:14px 16px}
+.cname{font-weight:700;font-size:19px;line-height:1.2}
+.cmeta,.cloc{color:var(--mute);font-size:15px}
+.cright{grid-row:1/span 3;grid-column:2;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.stars{color:var(--mus);font-size:19px;letter-spacing:1px;white-space:nowrap}
+.stars i{color:var(--line);font-style:normal}
+.date{font-size:13px;color:var(--mute);white-space:nowrap}
+.tag{font-size:13px;font-weight:500;background:var(--soft);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.tag.ex{background:var(--mus);color:#1c1714}
+.ord{grid-column:1/-1;margin:6px 0 0;font-size:15px}
+.det{padding:4px 16px 16px;background:repeating-linear-gradient(var(--card) 0 31px,var(--rule) 31px 32px)}
+.dish{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:6px 0;border-bottom:1px dotted var(--line)}
+.dish .n{font-weight:500}.dish .note{grid-column:1/-1;color:var(--mute);font-size:15px}
+.dish .stars{font-size:16px}
+.lbl{font-size:13px;color:var(--mute);margin:12px 0 2px}
+.det p{margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.acts button,.acts a{min-height:44px;padding:10px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-size:15px;font-weight:500;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.acts .go{background:var(--red);border-color:var(--red);color:#fff}
+.acts .del{color:var(--red)}
+.empty{text-align:center;color:var(--mute);padding:40px 12px}
+.empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:4px}
+.foot{margin-top:28px;text-align:center}
+.foot button{border:0;background:none;color:var(--mute);text-decoration:underline;min-height:44px}
+.fab{position:fixed;right:max(16px,calc(50vw - 380px));bottom:calc(18px + env(safe-area-inset-bottom));border:0;background:var(--red);color:#fff;font-weight:700;font-size:17px;border-radius:99px;padding:15px 22px;box-shadow:0 6px 18px rgba(0,0,0,.25);min-height:52px}
+.sheet{position:fixed;inset:0;background:rgba(20,12,8,.5);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px max(4vw,16px) calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.panel{animation:none}}
+.panel h2{font:800 26px/1.1 Rubik,system-ui,sans-serif;margin:0 0 14px}
+.fld{display:grid;gap:4px;margin-bottom:12px}
+.fld>span{font-size:14px;font-weight:500}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:14px}
+.seg.three{grid-template-columns:1fr 1fr 1fr}
+.seg button{border:0;background:none;border-radius:9px;min-height:42px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.starin{display:flex;gap:2px}
+.starin button{border:0;background:none;font-size:30px;line-height:1;width:44px;height:44px;color:var(--line);padding:0}
+.starin button.on{color:var(--mus)}
+.drow{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;display:grid;gap:6px}
+.drow .top2{display:flex;gap:8px}
+.drow .x{border:0;background:var(--soft);border-radius:10px;width:46px;flex:none}
+.drow .starin button{font-size:24px;width:40px;height:40px}
+.add{border:1.5px dashed var(--line);background:none;border-radius:12px;min-height:44px;width:100%;margin-bottom:12px;font-weight:500}
+.btns{display:flex;gap:10px;margin-top:8px;position:sticky;bottom:-20px;background:var(--bg);padding:10px 0}
+.btns button{flex:1;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:16px}
+.btns .pri{background:var(--red);border-color:var(--red);color:#fff}
+.btns button:disabled{opacity:.6}
+.err{color:var(--red);font-size:14px;min-height:1em;margin:0 0 6px}
+.hint{color:var(--mute);font-size:14px;margin:-4px 0 12px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:20}
+.toast.show{opacity:1}
+@media(min-width:620px){.sheet{align-items:center}.panel{border-radius:20px}.tools{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.tools .from{grid-column:1/-1}}
+.look{background:var(--soft);border-radius:14px;padding:12px;margin-bottom:14px}
+.look .top2{display:flex;gap:8px}
+.lkb{flex:none;border:0;background:var(--ink);color:var(--bg);border-radius:12px;padding:0 16px;min-height:46px;font-weight:700}
+.lkres{display:grid;gap:6px;margin-top:8px}
+.lkres button{text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;min-height:44px}
+.lkres b{display:block;font-weight:700}.lkres span{font-size:14px;color:var(--mute)}
+.lkmsg{font-size:14px;color:var(--mute);margin:8px 0 0}
+.picked{font-size:14px;margin:-4px 0 12px;color:var(--mute)}
+.foot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px}
+.foot label{color:var(--mute);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;cursor:pointer}
+.foot input{position:absolute;width:1px;height:1px;opacity:0}
+.credit{width:100%;font-size:13px;color:var(--mute);margin:6px 0 0}
+.credit a{color:inherit}
+</style></head><body>
+<header class="top">
+ <div class="wrap">
+  <h1>My restaurant log</h1>
+  <p class="stats" id="stats">Loading…</p>
+  <div class="tabs" role="tablist">
+   <button role="tab" data-tab="been" aria-selected="true">Been there <span id="nb"></span></button>
+   <button role="tab" data-tab="want" aria-selected="false">Want to try <span id="nw"></span></button>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="tools">
+  <input id="q" type="search" placeholder="Search name, city, dish, notes…" aria-label="Search your places">
+  <div class="row">
+   <select id="fstate" aria-label="Filter by state"></select>
+   <select id="sort" aria-label="Sort by">
+    <option value="new">Newest first</option><option value="rating">Top rated</option><option value="az">A to Z</option><option value="near">Nearest to me</option>
+   </select>
+  </div>
+  <button class="from" id="fromBtn" type="button"></button>
+ </div>
+ <div id="banner"></div>
+ <ul class="list" id="list"></ul>
+ <div class="foot">
+  <button type="button" id="dlBtn">Download backup</button>
+  <label>Restore from backup<input type="file" id="restore" accept="application/json,.json"></label>
+  <p class="credit">Restaurant lookup and city locations from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
+ </div>
+</main>
+<button class="fab" id="addBtn" type="button">+ Add place</button>
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST={AL:['Alabama',32.8,-86.8],AK:['Alaska',61.4,-152.3],AZ:['Arizona',34.2,-111.7],AR:['Arkansas',34.9,-92.4],CA:['California',37.2,-119.5],CO:['Colorado',39,-105.5],CT:['Connecticut',41.6,-72.7],DE:['Delaware',39,-75.5],DC:['District of Columbia',38.9,-77],FL:['Florida',28.6,-82.4],GA:['Georgia',32.7,-83.4],HI:['Hawaii',20.8,-156.3],ID:['Idaho',44.4,-114.6],IL:['Illinois',40,-89.2],IN:['Indiana',39.9,-86.3],IA:['Iowa',42.1,-93.5],KS:['Kansas',38.5,-98.4],KY:['Kentucky',37.5,-85.3],LA:['Louisiana',31.1,-92],ME:['Maine',45.4,-69.2],MD:['Maryland',39,-76.8],MA:['Massachusetts',42.3,-71.8],MI:['Michigan',44.3,-85.4],MN:['Minnesota',46.3,-94.3],MS:['Mississippi',32.7,-89.7],MO:['Missouri',38.4,-92.5],MT:['Montana',47,-109.6],NE:['Nebraska',41.5,-99.8],NV:['Nevada',39.3,-116.6],NH:['New Hampshire',43.7,-71.6],NJ:['New Jersey',40.2,-74.7],NM:['New Mexico',34.4,-106.1],NY:['New York',42.9,-75.5],NC:['North Carolina',35.6,-79.4],ND:['North Dakota',47.5,-100.5],OH:['Ohio',40.3,-82.8],OK:['Oklahoma',35.6,-97.5],OR:['Oregon',43.9,-120.6],PA:['Pennsylvania',40.9,-77.8],RI:['Rhode Island',41.7,-71.5],SC:['South Carolina',33.9,-80.9],SD:['South Dakota',44.4,-100.2],TN:['Tennessee',35.9,-86.4],TX:['Texas',31.5,-99.3],UT:['Utah',39.3,-111.7],VT:['Vermont',44.1,-72.7],VA:['Virginia',37.5,-78.9],WA:['Washington',47.4,-120.5],WV:['West Virginia',38.6,-80.6],WI:['Wisconsin',44.6,-89.9],WY:['Wyoming',43,-107.6]};
+const STATES=Object.keys(ST).sort();
+const BYNAME=Object.fromEntries(STATES.map(k=>[ST[k][0].toLowerCase(),k]));
+const LS='restaurant-log-v1';
+const SEED={v:1,updated:0,from:null,geo:{},lastBackup:0,items:[
+ {id:'ex1',sample:true,status:'been',name:"Tía Rosa's Taquería",cuisine:'Mexican',price:'$',address:'',city:'Austin',state:'TX',lat:30.27,lon:-97.74,date:'2026-10-18',rating:5,dishes:[{n:'Al pastor tacos',r:5,note:'Pineapple was charred, perfect'},{n:'Elote',r:4,note:''}],comment:'Tiny place, long line, worth it. Go before noon.',again:'yes',created:3},
+ {id:'ex2',sample:true,status:'been',name:'Harbor Noodle House',cuisine:'Ramen',price:'$$',address:'',city:'Portland',state:'ME',lat:43.66,lon:-70.26,date:'2026-08-02',rating:3,dishes:[{n:'Miso ramen',r:3,note:'Broth a bit salty'},{n:'Pork buns',r:4,note:''}],comment:'Fine, not special. Great view of the water though.',again:'maybe',created:2},
+ {id:'ex3',sample:true,status:'want',name:'Ember & Rye',cuisine:'Wood-fired / Southern',price:'$$$',address:'',city:'Asheville',state:'NC',lat:35.6,lon:-82.55,why:'Sam said the smoked trout dip is unreal',created:1}]};
+let data=null,storageOk=true;
+try{data=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){storageOk=false}
+if(!data||!Array.isArray(data.items))data=JSON.parse(JSON.stringify(SEED));
+data.geo=data.geo||{};
+const ui={tab:'been',q:'',st:'',sort:'new',open:null};
+try{const u=JSON.parse(localStorage.getItem(LS+'-ui')||'{}');if(u.tab)ui.tab=u.tab;if(u.sort)ui.sort=u.sort}catch(e){}
+const saveUi=()=>{try{localStorage.setItem(LS+'-ui',JSON.stringify({tab:ui.tab,sort:ui.sort}))}catch(e){}};
+
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
+function commit(msg){
+ data.updated=Date.now();
+ try{localStorage.setItem(LS,JSON.stringify(data));storageOk=true;toast(msg||'Saved')}
+ catch(e){storageOk=false;toast("Couldn't save on this device. Download a backup.")}
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ render();
+}
+
+/* ---------- OpenStreetMap (Nominatim) ---------- */
+const NOM='https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=us&';
+let lastCall=0;
+async function nom(params){
+ const wait=1100-(Date.now()-lastCall);if(wait>0)await new Promise(r=>setTimeout(r,wait));
+ lastCall=Date.now();
+ const r=await fetch(NOM+params,{headers:{'Accept':'application/json'}});
+ if(!r.ok)throw new Error('http '+r.status);
+ return r.json();
+}
+async function geocode(city,st){
+ const key=city.trim().toLowerCase()+'|'+st;
+ if(data.geo[key])return {...data.geo[key],approx:false};
+ try{
+  const j=await nom('limit=1&city='+encodeURIComponent(city.trim())+'&state='+encodeURIComponent(ST[st]?ST[st][0]:st));
+  if(j&&j[0]){const g={lat:+j[0].lat,lon:+j[0].lon};if(isFinite(g.lat)&&isFinite(g.lon)){data.geo[key]=g;return {...g,approx:false}}}
+ }catch(e){}
+ if(ST[st])return {lat:ST[st][1],lon:ST[st][2],approx:true};
+ return null;
+}
+const FOOD=['restaurant','cafe','fast_food','bar','pub','food_court','ice_cream','biergarten','bakery','deli','coffee'];
+function stateOf(a){
+ const iso=a['ISO3166-2-lvl4']||'';if(/^US-[A-Z]{2}$/.test(iso))return iso.slice(3);
+ return BYNAME[(a.state||'').toLowerCase()]||'';
+}
+const nice=s=>{s=String(s||'').replace(/_/g,' ').split(';').map(x=>x.trim()).filter(Boolean).join(', ');return s?s[0].toUpperCase()+s.slice(1):''};
+async function lookup(q){
+ const j=await nom('limit=12&addressdetails=1&extratags=1&q='+encodeURIComponent(q));
+ return (j||[]).map(r=>{const a=r.address||{};return {
+  name:r.name||String(r.display_name||'').split(',')[0],
+  food:FOOD.includes(r.type),type:nice(r.type),
+  address:[a.house_number,a.road].filter(Boolean).join(' '),
+  city:a.city||a.town||a.village||a.hamlet||a.suburb||a.county||'',
+  state:stateOf(a),lat:+r.lat,lon:+r.lon,
+  cuisine:nice(r.extratags&&r.extratags.cuisine)}}).filter(r=>r.name&&r.state&&isFinite(r.lat)).sort((x,y)=>y.food-x.food);
+}
+
+/* ---------- helpers ---------- */
+function miles(a,b){const R=3958.8,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lon-a.lon);const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const dist=it=>(data.from&&typeof it.lat==='number')?miles(data.from,it):null;
+const fmtMi=d=>d<10?d.toFixed(1)+' mi':Math.round(d).toLocaleString()+' mi';
+const starStr=r=>{r=r||0;return '★'.repeat(r)+'<i>'+'★'.repeat(5-r)+'</i>'};
+function fmtDate(s){if(!s)return '';const p=s.split('-').map(Number);if(p.length<3)return '';return new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const clip=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+
+function matches(it,q){
+ if(!q)return true;
+ const hay=[it.name,it.cuisine,it.city,it.state,it.address,it.comment,it.why,...(it.dishes||[]).flatMap(d=>[d.n,d.note])].join(' ').toLowerCase();
+ return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w));
+}
+function visible(){
+ const a=data.items.filter(it=>it.status===ui.tab&&(!ui.st||it.state===ui.st)&&matches(it,ui.q));
+ const key=x=>(x.date||'')+String(x.created||0).padStart(15,'0');
+ const by={
+  new:(x,y)=>key(y).localeCompare(key(x)),
+  rating:(x,y)=>(y.rating||0)-(x.rating||0)||(x.name||'').localeCompare(y.name||''),
+  az:(x,y)=>(x.name||'').localeCompare(y.name||''),
+  near:(x,y)=>{const a=dist(x),b=dist(y);if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return a-b}
+ };
+ return a.sort(by[ui.sort]||by.new);
+}
+
+function card(it){
+ const d=dist(it),open=ui.open===it.id,been=it.status==='been';
+ const loc=esc([it.city,it.state].filter(Boolean).join(', '))+(d!=null?' · '+fmtMi(d)+(it.approx?' (rough)':''):'');
+ const meta=[it.cuisine,it.price].filter(Boolean).map(esc).join(' · ');
+ const right=(it.sample?'<span class="tag ex">Example</span>':'')+(been?'<span class="stars" aria-label="'+(it.rating||0)+' of 5 stars">'+starStr(it.rating)+'</span><span class="date">'+esc(fmtDate(it.date))+'</span>':'<span class="tag">To try</span>');
+ let peek='';
+ if(!open){
+  if(been&&it.dishes&&it.dishes.length)peek='<p class="ord">Ordered: '+esc(it.dishes.map(x=>x.n).join(', '))+'</p>';
+  else if(!been&&it.why)peek='<p class="ord">'+esc(clip(it.why,100))+'</p>';
+ }
+ let det='';
+ if(open){
+  const mq=encodeURIComponent([it.name,it.address,it.city,it.state].filter(Boolean).join(', '));
+  det='<div class="det">'+
+   (been&&it.dishes&&it.dishes.length?'<p class="lbl">What I ordered</p>'+it.dishes.map(x=>'<div class="dish"><span class="n">'+esc(x.n)+'</span><span class="stars" aria-label="'+(x.r||0)+' of 5">'+starStr(x.r)+'</span>'+(x.note?'<span class="note">'+esc(x.note)+'</span>':'')+'</div>').join(''):'')+
+   (been&&it.comment?'<p class="lbl">My take</p><p>'+esc(it.comment)+'</p>':'')+
+   (been&&it.again?'<p class="lbl">Would I go back?</p><p>'+esc({yes:'Yes, definitely',maybe:'Maybe',no:'No'}[it.again]||'')+'</p>':'')+
+   (it.why?'<p class="lbl">'+(been?'Why I wanted to go':'Why I want to go')+'</p><p>'+esc(it.why)+'</p>':'')+
+   (it.address?'<p class="lbl">Address</p><p>'+esc(it.address)+'</p>':'')+
+   '<div class="acts">'+(!been?'<button class="go" data-act="went" data-id="'+esc(it.id)+'">I went, log it</button>':'')+
+   '<button data-act="edit" data-id="'+esc(it.id)+'">Edit</button>'+
+   '<a href="https://www.google.com/maps/search/?api=1&query='+mq+'" target="_blank" rel="noopener">Map</a>'+
+   '<button class="del" data-act="del" data-id="'+esc(it.id)+'">Delete</button></div></div>';
+ }
+ return '<li class="check"><button class="chead" data-act="toggle" data-id="'+esc(it.id)+'" aria-expanded="'+open+'"><span class="cname">'+esc(it.name)+'</span><span class="cright">'+right+'</span>'+(meta?'<span class="cmeta">'+meta+'</span>':'')+'<span class="cloc">'+loc+'</span>'+peek+'</button>'+det+'</li>';
+}
+
+function renderBanner(){
+ const b=[];
+ if(!storageOk)b.push('<div class="banner"><span>This browser isn\'t letting the app save. Download a backup so you don\'t lose anything.</span><button data-act="dl">Download backup</button></div>');
+ if(data.items.some(i=>i.sample))b.push('<div class="banner"><span>Entries marked Example show how it works.</span><button data-act="clearex">Remove examples</button></div>');
+ const real=data.items.filter(i=>!i.sample).length;
+ if(real>=5&&Date.now()-(data.lastBackup||0)>30*864e5)b.push('<div class="banner"><span>Your list lives on this device only. '+(data.lastBackup?'It\'s been a while since your last backup.':'You haven\'t backed it up yet.')+'</span><button data-act="dl">Download backup</button></div>');
+ $('#banner').innerHTML=b.join('');
+}
+function render(){
+ const been=data.items.filter(i=>i.status==='been'),want=data.items.filter(i=>i.status==='want');
+ const rated=been.filter(i=>i.rating);const avg=rated.length?(rated.reduce((s,i)=>s+i.rating,0)/rated.length).toFixed(1):null;
+ const cities=new Set(been.map(i=>(i.city||'').toLowerCase()+'|'+i.state)).size;
+ $('#stats').textContent=been.length+' tried · '+want.length+' on the wish list'+(avg?' · '+avg+' ★ average':'')+(cities?' · '+cities+(cities===1?' city':' cities'):'');
+ $('#nb').textContent=been.length;$('#nw').textContent=want.length;
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===ui.tab));
+ const sts=[...new Set(data.items.filter(i=>i.status===ui.tab).map(i=>i.state).filter(Boolean))].sort();
+ if(ui.st&&!sts.includes(ui.st))ui.st='';
+ $('#fstate').innerHTML='<option value="">All states</option>'+sts.map(s=>'<option'+(s===ui.st?' selected':'')+'>'+esc(s)+'</option>').join('');
+ $('#sort').value=ui.sort;
+ $('#fromBtn').innerHTML=data.from?'Distances from <b>'+esc(data.from.label)+'</b> · change':'Set where you are to see distances';
+ const v=visible();
+ $('#list').innerHTML=v.length?v.map(card).join(''):(ui.q?'<li class="empty"><b>Not on your list</b><button class="add" style="margin-top:10px" data-act="lookq">Look up “'+esc(clip(ui.q,40))+'” and add it</button></li>':ui.st?'<li class="empty"><b>No matches</b>Try a different state.</li>':ui.tab==='been'?'<li class="empty"><b>No places yet</b>Tap Add place after your next meal out.</li>':'<li class="empty"><b>Your wish list is empty</b>Add spots friends recommend or you spot online.</li>');
+ renderBanner();
+}
+
+/* ---------- sheet ---------- */
+const sheet=$('#sheet'),panel=$('#panel');
+let F=null,sheetMode='',LK={q:'',res:null,msg:'',busy:false};
+function openSheet(html,mode){sheetMode=mode;panel.innerHTML=html;sheet.hidden=false;panel.scrollTop=0}
+function closeSheet(){sheet.hidden=true;panel.innerHTML='';F=null;sheetMode=''}
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
+const stateOpts=v=>'<option value="">State</option>'+STATES.map(s=>'<option'+(s===v?' selected':'')+'>'+s+'</option>').join('');
+const starIn=(v,attr)=>'<div class="starin" '+attr+'>'+[1,2,3,4,5].map(n=>'<button type="button" data-star="'+n+'" class="'+(n<=(v||0)?'on':'')+'" aria-label="'+n+' star'+(n>1?'s':'')+'">★</button>').join('')+'</div>';
+
+function lookHtml(){
+ let res='';
+ if(LK.busy)res='<p class="lkmsg">Searching…</p>';
+ else if(LK.msg)res='<p class="lkmsg">'+esc(LK.msg)+'</p>';
+ else if(LK.res)res='<div class="lkres">'+LK.res.map((r,i)=>'<button type="button" data-pick="'+i+'"><b>'+esc(r.name)+'</b><span>'+esc([r.food?(r.cuisine||r.type):r.type,[r.address,r.city,r.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))+'</span></button>').join('')+'</div>';
+ return '<div class="look"><label class="fld" style="margin:0"><span>Look up a restaurant</span><div class="top2"><input id="lk" type="search" enterkeyhint="search" value="'+esc(LK.q)+'" placeholder="Name and city, e.g. Joe\'s Pizza Brooklyn"><button type="button" class="lkb" id="lkBtn">Search</button></div></label>'+res+'</div>';
+}
+function formHtml(){
+ const been=F.status==='been';
+ return '<h2>'+(F.id?'Edit place':'Add a place')+'</h2>'+
+ '<div class="seg"><button type="button" data-status="been" aria-pressed="'+been+'">Been there</button><button type="button" data-status="want" aria-pressed="'+!been+'">Want to try</button></div>'+
+ (F.id?'':lookHtml())+
+ '<label class="fld"><span>Restaurant name</span><input id="f-name" value="'+esc(F.name)+'" autocomplete="off"></label>'+
+ '<div class="row"><label class="fld"><span>City</span><input id="f-city" value="'+esc(F.city)+'" autocomplete="address-level2"></label><label class="fld"><span>State</span><select id="f-state">'+stateOpts(F.state)+'</select></label></div>'+
+ '<div class="row"><label class="fld"><span>Type of food</span><input id="f-cuisine" value="'+esc(F.cuisine)+'" placeholder="Thai, BBQ, brunch…"></label><label class="fld"><span>Price</span><select id="f-price">'+['','$','$$','$$$','$$$$'].map(p=>'<option value="'+p+'"'+(p===F.price?' selected':'')+'>'+(p||'—')+'</option>').join('')+'</select></label></div>'+
+ '<label class="fld"><span>Street address (optional)</span><input id="f-address" value="'+esc(F.address)+'"></label>'+
+ (been?
+  '<label class="fld"><span>Date I went</span><input id="f-date" type="date" value="'+esc(F.date)+'"></label>'+
+  '<div class="fld"><span>Overall rating</span>'+starIn(F.rating,'data-k="rating"')+'</div>'+
+  '<div class="fld"><span>What I ordered</span></div>'+
+  F.dishes.map((d,i)=>'<div class="drow"><div class="top2"><input data-di="'+i+'" data-f="n" value="'+esc(d.n)+'" placeholder="Dish" aria-label="Dish name"><button type="button" class="x" data-rmdish="'+i+'" aria-label="Remove dish">✕</button></div>'+starIn(d.r,'data-dstar="'+i+'"')+'<input data-di="'+i+'" data-f="note" value="'+esc(d.note)+'" placeholder="Note on this dish (optional)" aria-label="Dish note"></div>').join('')+
+  '<button type="button" class="add" data-adddish="1">+ Add a dish</button>'+
+  '<label class="fld"><span>My comments</span><textarea id="f-comment" placeholder="Vibe, service, what to get next time…">'+esc(F.comment)+'</textarea></label>'+
+  '<div class="fld"><span>Would I go back?</span></div><div class="seg three">'+['yes','maybe','no'].map(a=>'<button type="button" data-again="'+a+'" aria-pressed="'+(F.again===a)+'">'+{yes:'Yes',maybe:'Maybe',no:'No'}[a]+'</button>').join('')+'</div>'+
+  (F.why?'<label class="fld"><span>Why I wanted to go</span><textarea id="f-why">'+esc(F.why)+'</textarea></label>':'')
+ :
+  '<label class="fld"><span>Why I want to go</span><textarea id="f-why" placeholder="Who recommended it, what to order…">'+esc(F.why)+'</textarea></label>'
+ )+
+ '<p class="err" id="ferr"></p><div class="btns"><button type="button" data-close="1">Cancel</button><button type="button" class="pri" id="saveBtn">Save</button></div>';
+}
+function readForm(){
+ const g=id=>{const el=$('#f-'+id);return el?el.value:undefined};
+ ['name','city','state','cuisine','price','address','date','comment','why'].forEach(k=>{const v=g(k);if(v!==undefined)F[k]=v});
+ panel.querySelectorAll('[data-di]').forEach(el=>{const d=F.dishes[+el.dataset.di];if(d)d[el.dataset.f]=el.value});
+ const l=$('#lk');if(l)LK.q=l.value;
+}
+function blank(status){return {id:'',status,name:'',city:'',state:'',cuisine:'',price:'',address:'',date:today(),rating:0,dishes:[{n:'',r:0,note:''}],comment:'',again:'',why:''}}
+function openForm(it,asBeen,q){
+ F=it?JSON.parse(JSON.stringify(it)):blank(ui.tab);
+ F.dishes=F.dishes&&F.dishes.length?F.dishes:[{n:'',r:0,note:''}];
+ ['name','city','state','cuisine','price','address','comment','why','again'].forEach(k=>F[k]=F[k]||'');
+ F.rating=F.rating||0;F.pick=null;
+ if(asBeen){F.status='been';F.date=today()}
+ if(!F.date)F.date=today();
+ LK={q:q||'',res:null,msg:'',busy:false};
+ openSheet(formHtml(),'form');
+ if(q)runLookup();else if(!it)setTimeout(()=>{const l=$('#lk');l&&l.focus({preventScroll:true})},60);
+}
+function rerenderForm(){const top=panel.scrollTop;panel.innerHTML=formHtml();panel.scrollTop=top}
+async function runLookup(){
+ if(sheetMode!=='form')return;
+ readForm();
+ const q=LK.q.trim();if(q.length<2){LK.msg='Type a restaurant name, plus the city if you know it.';LK.res=null;rerenderForm();return}
+ LK.busy=true;LK.msg='';rerenderForm();
+ try{const r=await lookup(q);LK.res=r;LK.msg=r.length?'':'No matches. Try adding the city, or fill it in yourself below.'}
+ catch(e){LK.res=null;LK.msg="Couldn't reach the lookup service. Fill it in yourself below."}
+ LK.busy=false;if(sheetMode==='form'){const keep=LK.q;readForm();LK.q=keep;rerenderForm()}
+}
+
+panel.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lk'){e.preventDefault();runLookup()}});
+panel.addEventListener('click',async e=>{
+ const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.close){closeSheet();return}
+ if(sheetMode==='form'){
+  if(t.id==='lkBtn')return runLookup();
+  if(t.dataset.pick){readForm();const r=LK.res[+t.dataset.pick];
+   Object.assign(F,{name:r.name,city:r.city,state:r.state,address:r.address||F.address,cuisine:r.cuisine||F.cuisine,pick:{lat:r.lat,lon:r.lon,city:r.city,state:r.state}});
+   LK.res=null;LK.msg='Filled in from OpenStreetMap. Check the details below.';rerenderForm();return}
+  if(t.dataset.status){readForm();F.status=t.dataset.status;rerenderForm();return}
+  if(t.dataset.again){readForm();F.again=F.again===t.dataset.again?'':t.dataset.again;rerenderForm();return}
+  if(t.dataset.star){const w=t.parentElement;readForm();const n=+t.dataset.star;
+   if(w.dataset.k==='rating')F.rating=F.rating===n?0:n;else{const d=F.dishes[+w.dataset.dstar];d.r=d.r===n?0:n}
+   rerenderForm();return}
+  if(t.dataset.adddish){readForm();F.dishes.push({n:'',r:0,note:''});rerenderForm();const ins=panel.querySelectorAll('[data-f="n"]');ins[ins.length-1].focus();return}
+  if(t.dataset.rmdish){readForm();F.dishes.splice(+t.dataset.rmdish,1);if(!F.dishes.length)F.dishes.push({n:'',r:0,note:''});rerenderForm();return}
+  if(t.id==='saveBtn')return saveForm(t);
+ }
+ if(sheetMode==='confirm'&&t.dataset.yes){const id=t.dataset.yes;data.items=data.items.filter(i=>i.id!==id);ui.open=null;closeSheet();commit('Deleted');return}
+ if(sheetMode==='restore'&&t.dataset.merge){mergeIn(pendingRestore);closeSheet();return}
+ if(sheetMode==='loc'){
+  if(t.dataset.clear){data.from=null;if(ui.sort==='near')ui.sort='new';closeSheet();commit('Location cleared');return}
+  if(t.dataset.gps)return useGps(t);
+  if(t.id==='locSave')return saveLoc(t);
+ }
+});
+
+async function saveForm(btn){
+ readForm();
+ const err=$('#ferr');
+ F.name=F.name.trim();F.city=F.city.trim();
+ if(!F.name){err.textContent='Add the restaurant name.';return}
+ if(!F.city||!F.state){err.textContent='Add the city and state so you can find it by distance later.';return}
+ btn.disabled=true;btn.textContent='Saving…';
+ const old=F.id?data.items.find(i=>i.id===F.id):null;
+ const it={id:F.id||('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),status:F.status,name:F.name,cuisine:F.cuisine.trim(),price:F.price,address:F.address.trim(),city:F.city,state:F.state,created:old?old.created:Date.now()};
+ if(F.why.trim())it.why=F.why.trim();
+ if(F.status==='been'){
+  it.date=F.date;it.rating=F.rating||0;
+  it.dishes=F.dishes.map(d=>({n:d.n.trim(),r:d.r||0,note:(d.note||'').trim()})).filter(d=>d.n);
+  if(F.comment.trim())it.comment=F.comment.trim();
+  if(F.again)it.again=F.again;
+ }
+ if(F.pick&&F.pick.city===it.city&&F.pick.state===it.state){it.lat=F.pick.lat;it.lon=F.pick.lon}
+ else if(old&&old.city===it.city&&old.state===it.state&&typeof old.lat==='number'){it.lat=old.lat;it.lon=old.lon;if(old.approx)it.approx=true}
+ else{const g=await geocode(it.city,it.state);if(g){it.lat=g.lat;it.lon=g.lon;if(g.approx)it.approx=true}}
+ if(old){['why','dishes','comment','again','date','rating','approx','sample'].forEach(k=>delete old[k]);Object.assign(old,it)}else data.items.push(it);
+ ui.tab=it.status;ui.open=it.id;saveUi();
+ closeSheet();
+ commit(old?'Updated':'Added '+it.name);
+}
+
+function openLoc(){
+ const f=data.from||{};
+ openSheet('<h2>Where are you?</h2><p class="hint">Distances to your places are measured from here, so you can see what\'s close on your wish list.</p>'+
+ '<button type="button" class="add" data-gps="1">Use my current location</button>'+
+ '<div class="row"><label class="fld"><span>Or a city</span><input id="l-city" value="'+esc(f.city||'')+'"></label><label class="fld"><span>State</span><select id="l-state">'+stateOpts(f.state||'')+'</select></label></div>'+
+ '<p class="err" id="lerr"></p><div class="btns">'+(data.from?'<button type="button" data-clear="1">Clear</button>':'<button type="button" data-close="1">Cancel</button>')+'<button type="button" class="pri" id="locSave">Use this city</button></div>','loc');
+}
+function useGps(btn){
+ if(!navigator.geolocation){$('#lerr').textContent='Location isn\'t available here. Type a city instead.';return}
+ btn.disabled=true;btn.textContent='Finding you…';
+ navigator.geolocation.getCurrentPosition(p=>{
+  data.from={label:'my current location',lat:p.coords.latitude,lon:p.coords.longitude};
+  ui.sort='near';saveUi();closeSheet();commit('Sorted by distance');
+ },()=>{btn.disabled=false;btn.textContent='Use my current location';const e=$('#lerr');if(e)e.textContent='Couldn\'t get your location. Type a city instead.'},{timeout:15000,maximumAge:300000});
+}
+async function saveLoc(btn){
+ const city=$('#l-city').value.trim(),st=$('#l-state').value;
+ if(!city||!st){$('#lerr').textContent='Add a city and state.';return}
+ btn.disabled=true;btn.textContent='Finding…';
+ const g=await geocode(city,st);
+ if(!g){$('#lerr').textContent="Couldn't place that city.";btn.disabled=false;btn.textContent='Use this city';return}
+ data.from={label:city+', '+st+(g.approx?' (rough)':''),city,state:st,lat:g.lat,lon:g.lon};
+ ui.sort='near';saveUi();closeSheet();commit('Sorted by distance');
+}
+
+/* ---------- backup ---------- */
+function download(){
+ const blob=new Blob([JSON.stringify({app:'restaurant-log',v:1,saved:new Date().toISOString(),items:data.items.filter(i=>!i.sample),from:data.from,geo:data.geo},null,1)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='restaurant-log-backup-'+today()+'.json';
+ document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+ data.lastBackup=Date.now();commit('Backup downloaded');
+}
+let pendingRestore=null;
+function mergeIn(b){
+ const byId=new Map(data.items.filter(i=>!i.sample).map(i=>[i.id,i]));
+ let added=0;b.items.forEach(i=>{if(i&&i.id&&i.name){if(!byId.has(i.id))added++;byId.set(i.id,i)}});
+ data.items=[...byId.values()];data.geo={...(b.geo||{}),...data.geo};if(!data.from&&b.from)data.from=b.from;
+ commit('Restored '+b.items.length+' places'+(added?' ('+added+' new)':''));
+}
+$('#restore').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const b=JSON.parse(await f.text());const items=Array.isArray(b)?b:b.items;if(!Array.isArray(items))throw 0;
+  pendingRestore={items,geo:b.geo,from:b.from};
+  openSheet('<h2>Restore '+items.length+' places?</h2><p class="hint">They\'ll be added to your list. Places already on your list are replaced with the backup copy.</p><div class="btns"><button type="button" data-close="1">Cancel</button><button type="button" class="pri" data-merge="1">Restore</button></div>','restore');
+ }catch(err){toast("That file isn't a restaurant log backup")}
+});
+
+/* ---------- main events ---------- */
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;ui.tab=b.dataset.tab;ui.open=null;saveUi();render()});
+$('#q').addEventListener('input',e=>{ui.q=e.target.value;render()});
+$('#fstate').addEventListener('change',e=>{ui.st=e.target.value;render()});
+$('#sort').addEventListener('change',e=>{ui.sort=e.target.value;saveUi();if(ui.sort==='near'&&!data.from)openLoc();render()});
+$('#fromBtn').addEventListener('click',openLoc);
+$('#addBtn').addEventListener('click',()=>openForm(null));
+$('#dlBtn').addEventListener('click',download);
+$('#banner').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.act==='clearex'){data.items=data.items.filter(i=>!i.sample);commit('Examples removed')}
+ if(b.dataset.act==='dl')download();
+});
+$('#list').addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ if(b.dataset.act==='lookq'){openForm(null,false,ui.q);return}
+ const it=data.items.find(i=>i.id===b.dataset.id);if(!it)return;
+ const a=b.dataset.act;
+ if(a==='toggle'){ui.open=ui.open===it.id?null:it.id;render()}
+ else if(a==='edit')openForm(it);
+ else if(a==='went')openForm(it,true);
+ else if(a==='del')openSheet('<h2>Delete '+esc(it.name)+'?</h2><p class="hint">This removes it and your notes for good.</p><div class="btns"><button type="button" data-close="1">Keep it</button><button type="button" class="pri" data-yes="'+esc(it.id)+'">Delete</button></div>','confirm');
+});
+render();
+}
+</script>
+</body></html>
