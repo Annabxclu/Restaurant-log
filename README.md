@@ -15,7 +15,7 @@ It's one `index.html` file. There's no server and no account.
 
 1. On GitHub, open this repo and go to **Settings → Pages**.
 2. Under **Build and deployment**, set **Source** to *Deploy from a branch*, choose **main** and **/ (root)**, then tap **Save**.
-3. After a minute or so your link will be **https://annabxclu.github.io/restaurant-log/** (it also appears at the top of the Pages screen).
+3. After a minute or so your link will be **https://annabxclu.github.io/Restaurant-log/** (it also appears at the top of the Pages screen).
 4. Open the link on your phone and add it to your home screen:
    - iPhone (Safari): Share → **Add to Home Screen**
    - Android (Chrome): ⋮ menu → **Add to Home screen** / **Install app**
