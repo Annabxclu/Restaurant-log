@@ -109,6 +109,7 @@ textarea{min-height:84px;resize:vertical}
 .foot input{position:absolute;width:1px;height:1px;opacity:0}
 .credit{width:100%;font-size:13px;color:var(--mute);margin:6px 0 0}
 .credit a{color:inherit}
+.nw{white-space:nowrap}
 .cover{display:block;width:100%;height:180px;object-fit:cover;background:var(--soft);border-radius:3px 3px 0 0;cursor:pointer}
 .strip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x mandatory}
 .strip button{flex:none;border:0;padding:0;background:none;scroll-snap-align:start;border-radius:10px}
@@ -224,13 +225,19 @@ function stateOf(a){
  const iso=a['ISO3166-2-lvl4']||'';if(/^US-[A-Z]{2}$/.test(iso))return iso.slice(3);
  return BYNAME[(a.state||'').toLowerCase()]||'';
 }
+function fixAddr(h,road){h=(h||'').trim();if(!road)return h;const m=h.match(/^([^,;]+)[,;]\s*(.+)$/);return m?m[1].trim()+' '+road+', '+m[2].trim():[h,road].filter(Boolean).join(' ')}
+async function zipCity(zip,st){
+ if(!/^\d{5}$/.test(zip||''))return '';
+ try{const r=await fetch('https://api.zippopotam.us/us/'+zip);if(!r.ok)return '';const j=await r.json();
+  const pl=(j.places||[]).find(x=>x['state abbreviation']===st);return pl&&pl['place name']?String(pl['place name']):''}catch(e){return ''}
+}
 const nice=s=>{s=String(s||'').replace(/_/g,' ').split(';').map(x=>x.trim()).filter(Boolean).join(', ');return s?s[0].toUpperCase()+s.slice(1):''};
 async function lookup(q){
  const j=await nom('limit=12&addressdetails=1&extratags=1&q='+encodeURIComponent(q));
  return (j||[]).map(r=>{const a=r.address||{};return {
   name:r.name||String(r.display_name||'').split(',')[0],
   food:FOOD.includes(r.type),type:nice(r.type),
-  address:[a.house_number,a.road].filter(Boolean).join(' '),
+  address:fixAddr(a.house_number,a.road),postcode:String(a.postcode||'').slice(0,5),
   city:a.city||a.town||a.village||a.hamlet||a.suburb||a.county||'',
   state:stateOf(a),lat:+r.lat,lon:+r.lon,
   cuisine:nice(r.extratags&&r.extratags.cuisine)}}).filter(r=>r.name&&r.state&&isFinite(r.lat)).sort((x,y)=>y.food-x.food);
@@ -264,7 +271,7 @@ function visible(){
 
 function card(it){
  const d=dist(it),open=ui.open===it.id,been=it.status==='been';
- const loc=esc([it.city,it.state].filter(Boolean).join(', '))+(d!=null?' · '+fmtMi(d)+(it.approx?' (rough)':''):'');
+ const loc=esc([it.city,it.state].filter(Boolean).join(', '))+(d!=null?' · <span class="nw">'+fmtMi(d)+(it.approx?' (rough)':'')+'</span>':'');
  const meta=[it.cuisine,it.price].filter(Boolean).map(esc).join(' · ');
  const right=(it.sample?'<span class="tag ex">Example</span>':'')+(been?'<span class="stars" aria-label="'+(it.rating||0)+' of 5 stars">'+starStr(it.rating)+'</span><span class="date">'+esc(fmtDate(it.date))+'</span>':'<span class="tag">To try</span>');
  let peek='';
@@ -413,8 +420,11 @@ panel.addEventListener('click',async e=>{
  if(t.dataset.close){closeSheet();return}
  if(sheetMode==='form'){
   if(t.id==='lkBtn')return runLookup();
-  if(t.dataset.pick){readForm();const r=LK.res[+t.dataset.pick];
-   Object.assign(F,{name:r.name,city:r.city,state:r.state,address:r.address||F.address,cuisine:r.cuisine||F.cuisine,pick:{lat:r.lat,lon:r.lon,city:r.city,state:r.state}});
+  if(t.dataset.pick){readForm();const r=LK.res[+t.dataset.pick],f0=F;
+   LK.res=null;LK.msg='Filling in…';rerenderForm();
+   const zc=await zipCity(r.postcode,r.state);if(F!==f0||sheetMode!=='form')return;readForm();
+   const city=zc||r.city;
+   Object.assign(F,{name:r.name,city,state:r.state,address:r.address||F.address,cuisine:r.cuisine||F.cuisine,pick:{lat:r.lat,lon:r.lon,city,state:r.state}});
    LK.res=null;LK.msg='Filled in from OpenStreetMap. Check the details below.';rerenderForm();return}
   if(t.dataset.status){readForm();F.status=t.dataset.status;rerenderForm();return}
   if(t.dataset.again){readForm();F.again=F.again===t.dataset.again?'':t.dataset.again;rerenderForm();return}
