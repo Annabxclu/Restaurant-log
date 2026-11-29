@@ -7,6 +7,7 @@ A small web app for keeping track of restaurants: the places you've been, and th
 - **Separate fields**: name, city, state, type of food, price and address, so you can filter by state.
 - **Search** your list by name, city, dish or note. If a place isn't on your list yet, look it up from OpenStreetMap and its details fill in for you.
 - **Nearest to me**: sort by distance from where you are, using your phone's location or a city you type.
+- **Photos**: add up to 12 photos to any entry, from your camera or photo library. The first one shows at the top of the card, and you can tap to see them full size.
 - **Map** opens any place in Google Maps.
 
 It's one `index.html` file. There's no server and no account.
@@ -24,9 +25,9 @@ The app then opens full-screen with its own icon.
 
 ## Where your data lives
 
-Your list is saved **in your phone's browser, on that device only**. Nothing is uploaded anywhere.
+Your list and photos are saved **in your phone's browser, on that device only**. Nothing is uploaded anywhere. Photos are shrunk to about 1600 pixels on the longest side to save space.
 
-- Tap **Download backup** at the bottom of the page every so often. You'll get a small `.json` file.
+- Tap **Download backup** at the bottom of the page every so often. You'll get a `.json` file. It includes your photos, so it grows as you add more (roughly 200–400 KB per photo).
 - To move your list to another phone or browser, or to recover it, use **Restore from backup**.
 - On iPhone, add the app to your Home Screen. Safari can clear site data for websites you haven't opened in a while, but apps on the Home Screen are kept.
 - If your list gets to 5 or more places and you haven't backed it up in 30 days, the app reminds you.

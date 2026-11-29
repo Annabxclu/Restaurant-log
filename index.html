@@ -109,6 +109,19 @@ textarea{min-height:84px;resize:vertical}
 .foot input{position:absolute;width:1px;height:1px;opacity:0}
 .credit{width:100%;font-size:13px;color:var(--mute);margin:6px 0 0}
 .credit a{color:inherit}
+.cover{display:block;width:100%;height:180px;object-fit:cover;background:var(--soft);border-radius:3px 3px 0 0;cursor:pointer}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x mandatory}
+.strip button{flex:none;border:0;padding:0;background:none;scroll-snap-align:start;border-radius:10px}
+.strip img{width:110px;height:110px;object-fit:cover;border-radius:10px;display:block;background:var(--soft)}
+.phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-bottom:8px}
+.phs:empty{display:none}
+.ph{position:relative;aspect-ratio:1}
+.ph img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;background:var(--soft)}
+.ph button{position:absolute;top:4px;right:4px;width:34px;height:34px;border-radius:99px;border:0;background:rgba(0,0,0,.62);color:#fff;font-size:14px}
+.addph{display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}
+.addph input{position:absolute;width:1px;height:1px;opacity:0}
+.viewer img{display:block;width:100%;max-height:68vh;object-fit:contain;border-radius:12px;background:#000}
+.pcount{text-align:center;color:var(--mute);font-size:14px;margin:8px 0 0}
 </style></head><body>
 <header class="top">
  <div class="wrap">
@@ -161,6 +174,20 @@ data.geo=data.geo||{};
 const ui={tab:'been',q:'',st:'',sort:'new',open:null};
 try{const u=JSON.parse(localStorage.getItem(LS+'-ui')||'{}');if(u.tab)ui.tab=u.tab;if(u.sort)ui.sort=u.sort}catch(e){}
 const saveUi=()=>{try{localStorage.setItem(LS+'-ui',JSON.stringify({tab:ui.tab,sort:ui.sort}))}catch(e){}};
+
+/* ---------- photos (stored in IndexedDB on this device) ---------- */
+const PDB=new Promise(res=>{try{const r=indexedDB.open('restaurant-log-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
+async function ptx(mode,fn){const db=await PDB;if(!db)throw new Error('no photo storage');return new Promise((res,rej)=>{const t=db.transaction('p',mode);const r=fn(t.objectStore('p'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const pPut=(id,b)=>ptx('readwrite',st=>st.put(b,id));
+const pGet=id=>ptx('readonly',st=>st.get(id));
+const pDel=ids=>ids&&ids.length?ptx('readwrite',st=>{ids.forEach(id=>st.delete(id))}).catch(()=>{}):Promise.resolve();
+const URLS=new Map();
+function hydrate(root){root.querySelectorAll('img[data-ph]').forEach(async img=>{const id=img.dataset.ph;let u=URLS.get(id);if(!u){try{const b=await pGet(id);if(!b)return;u=URL.createObjectURL(b);URLS.set(id,u)}catch(e){return}}img.src=u})}
+function compress(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const M=1600,sc=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*sc));c.height=Math.max(1,Math.round(im.naturalHeight*sc));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',0.82)};
+ im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('decode'))};im.src=u})}
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const MAXPH=12;
 
 let tt;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600)}
@@ -245,10 +272,13 @@ function card(it){
   if(been&&it.dishes&&it.dishes.length)peek='<p class="ord">Ordered: '+esc(it.dishes.map(x=>x.n).join(', '))+'</p>';
   else if(!been&&it.why)peek='<p class="ord">'+esc(clip(it.why,100))+'</p>';
  }
+ const ph=it.photos&&it.photos.length?it.photos:null;
+ const cover=ph?'<img class="cover" data-ph="'+esc(ph[0])+'" data-act="'+(open?'view':'toggle')+'" data-i="0" data-id="'+esc(it.id)+'" alt="Photo from '+esc(it.name)+'">':'';
  let det='';
  if(open){
   const mq=encodeURIComponent([it.name,it.address,it.city,it.state].filter(Boolean).join(', '));
   det='<div class="det">'+
+   (ph&&ph.length>1?'<p class="lbl">Photos</p><div class="strip">'+ph.map((p,i)=>'<button data-act="view" data-i="'+i+'" data-id="'+esc(it.id)+'" aria-label="View photo '+(i+1)+'"><img data-ph="'+esc(p)+'" alt=""></button>').join('')+'</div>':'')+
    (been&&it.dishes&&it.dishes.length?'<p class="lbl">What I ordered</p>'+it.dishes.map(x=>'<div class="dish"><span class="n">'+esc(x.n)+'</span><span class="stars" aria-label="'+(x.r||0)+' of 5">'+starStr(x.r)+'</span>'+(x.note?'<span class="note">'+esc(x.note)+'</span>':'')+'</div>').join(''):'')+
    (been&&it.comment?'<p class="lbl">My take</p><p>'+esc(it.comment)+'</p>':'')+
    (been&&it.again?'<p class="lbl">Would I go back?</p><p>'+esc({yes:'Yes, definitely',maybe:'Maybe',no:'No'}[it.again]||'')+'</p>':'')+
@@ -259,7 +289,7 @@ function card(it){
    '<a href="https://www.google.com/maps/search/?api=1&query='+mq+'" target="_blank" rel="noopener">Map</a>'+
    '<button class="del" data-act="del" data-id="'+esc(it.id)+'">Delete</button></div></div>';
  }
- return '<li class="check"><button class="chead" data-act="toggle" data-id="'+esc(it.id)+'" aria-expanded="'+open+'"><span class="cname">'+esc(it.name)+'</span><span class="cright">'+right+'</span>'+(meta?'<span class="cmeta">'+meta+'</span>':'')+'<span class="cloc">'+loc+'</span>'+peek+'</button>'+det+'</li>';
+ return '<li class="check">'+cover+'<button class="chead" data-act="toggle" data-id="'+esc(it.id)+'" aria-expanded="'+open+'"><span class="cname">'+esc(it.name)+'</span><span class="cright">'+right+'</span>'+(meta?'<span class="cmeta">'+meta+'</span>':'')+'<span class="cloc">'+loc+'</span>'+peek+'</button>'+det+'</li>';
 }
 
 function renderBanner(){
@@ -284,16 +314,17 @@ function render(){
  $('#fromBtn').innerHTML=data.from?'Distances from <b>'+esc(data.from.label)+'</b> · change':'Set where you are to see distances';
  const v=visible();
  $('#list').innerHTML=v.length?v.map(card).join(''):(ui.q?'<li class="empty"><b>Not on your list</b><button class="add" style="margin-top:10px" data-act="lookq">Look up “'+esc(clip(ui.q,40))+'” and add it</button></li>':ui.st?'<li class="empty"><b>No matches</b>Try a different state.</li>':ui.tab==='been'?'<li class="empty"><b>No places yet</b>Tap Add place after your next meal out.</li>':'<li class="empty"><b>Your wish list is empty</b>Add spots friends recommend or you spot online.</li>');
+ hydrate($('#list'));
  renderBanner();
 }
 
 /* ---------- sheet ---------- */
 const sheet=$('#sheet'),panel=$('#panel');
 let F=null,sheetMode='',LK={q:'',res:null,msg:'',busy:false};
-function openSheet(html,mode){sheetMode=mode;panel.innerHTML=html;sheet.hidden=false;panel.scrollTop=0}
-function closeSheet(){sheet.hidden=true;panel.innerHTML='';F=null;sheetMode=''}
+function openSheet(html,mode){sheetMode=mode;panel.innerHTML=html;sheet.hidden=false;panel.scrollTop=0;hydrate(panel)}
+function closeSheet(saved){if(sheetMode==='form'&&F&&!saved)pDel(F.added);sheet.hidden=true;panel.innerHTML='';F=null;sheetMode=''}
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
+document.addEventListener('keydown',e=>{if(sheet.hidden)return;if(e.key==='Escape')closeSheet();else if(sheetMode==='view'&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))stepView(e.key==='ArrowLeft'?-1:1)});
 const stateOpts=v=>'<option value="">State</option>'+STATES.map(s=>'<option'+(s===v?' selected':'')+'>'+s+'</option>').join('');
 const starIn=(v,attr)=>'<div class="starin" '+attr+'>'+[1,2,3,4,5].map(n=>'<button type="button" data-star="'+n+'" class="'+(n<=(v||0)?'on':'')+'" aria-label="'+n+' star'+(n>1?'s':'')+'">★</button>').join('')+'</div>';
 
@@ -303,6 +334,11 @@ function lookHtml(){
  else if(LK.msg)res='<p class="lkmsg">'+esc(LK.msg)+'</p>';
  else if(LK.res)res='<div class="lkres">'+LK.res.map((r,i)=>'<button type="button" data-pick="'+i+'"><b>'+esc(r.name)+'</b><span>'+esc([r.food?(r.cuisine||r.type):r.type,[r.address,r.city,r.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))+'</span></button>').join('')+'</div>';
  return '<div class="look"><label class="fld" style="margin:0"><span>Look up a restaurant</span><div class="top2"><input id="lk" type="search" enterkeyhint="search" value="'+esc(LK.q)+'" placeholder="Name and city, e.g. Joe\'s Pizza Brooklyn"><button type="button" class="lkb" id="lkBtn">Search</button></div></label>'+res+'</div>';
+}
+function phHtml(){
+ return '<div class="fld"><span>Photos</span></div><div class="phs">'+F.photos.map(id=>'<div class="ph"><img data-ph="'+esc(id)+'" alt=""><button type="button" data-rmph="'+esc(id)+'" aria-label="Remove photo">✕</button></div>').join('')+'</div>'+
+ (F.phBusy?'<p class="lkmsg" style="margin:0 0 8px">Adding photos…</p>':'')+
+ (F.photos.length<MAXPH?'<label class="add addph">+ Add photos<input type="file" id="f-photos" accept="image/*" multiple></label>':'<p class="hint">That\'s the limit of '+MAXPH+' photos for one place.</p>');
 }
 function formHtml(){
  const been=F.status==='been';
@@ -319,11 +355,12 @@ function formHtml(){
   '<div class="fld"><span>What I ordered</span></div>'+
   F.dishes.map((d,i)=>'<div class="drow"><div class="top2"><input data-di="'+i+'" data-f="n" value="'+esc(d.n)+'" placeholder="Dish" aria-label="Dish name"><button type="button" class="x" data-rmdish="'+i+'" aria-label="Remove dish">✕</button></div>'+starIn(d.r,'data-dstar="'+i+'"')+'<input data-di="'+i+'" data-f="note" value="'+esc(d.note)+'" placeholder="Note on this dish (optional)" aria-label="Dish note"></div>').join('')+
   '<button type="button" class="add" data-adddish="1">+ Add a dish</button>'+
+  phHtml()+
   '<label class="fld"><span>My comments</span><textarea id="f-comment" placeholder="Vibe, service, what to get next time…">'+esc(F.comment)+'</textarea></label>'+
   '<div class="fld"><span>Would I go back?</span></div><div class="seg three">'+['yes','maybe','no'].map(a=>'<button type="button" data-again="'+a+'" aria-pressed="'+(F.again===a)+'">'+{yes:'Yes',maybe:'Maybe',no:'No'}[a]+'</button>').join('')+'</div>'+
   (F.why?'<label class="fld"><span>Why I wanted to go</span><textarea id="f-why">'+esc(F.why)+'</textarea></label>':'')
  :
-  '<label class="fld"><span>Why I want to go</span><textarea id="f-why" placeholder="Who recommended it, what to order…">'+esc(F.why)+'</textarea></label>'
+  '<label class="fld"><span>Why I want to go</span><textarea id="f-why" placeholder="Who recommended it, what to order…">'+esc(F.why)+'</textarea></label>'+phHtml()
  )+
  '<p class="err" id="ferr"></p><div class="btns"><button type="button" data-close="1">Cancel</button><button type="button" class="pri" id="saveBtn">Save</button></div>';
 }
@@ -338,14 +375,28 @@ function openForm(it,asBeen,q){
  F=it?JSON.parse(JSON.stringify(it)):blank(ui.tab);
  F.dishes=F.dishes&&F.dishes.length?F.dishes:[{n:'',r:0,note:''}];
  ['name','city','state','cuisine','price','address','comment','why','again'].forEach(k=>F[k]=F[k]||'');
- F.rating=F.rating||0;F.pick=null;
+ F.rating=F.rating||0;F.pick=null;F.photos=[...(it&&it.photos||[])];F.added=[];F.phBusy=0;
  if(asBeen){F.status='been';F.date=today()}
  if(!F.date)F.date=today();
  LK={q:q||'',res:null,msg:'',busy:false};
  openSheet(formHtml(),'form');
  if(q)runLookup();else if(!it)setTimeout(()=>{const l=$('#lk');l&&l.focus({preventScroll:true})},60);
 }
-function rerenderForm(){const top=panel.scrollTop;panel.innerHTML=formHtml();panel.scrollTop=top}
+function rerenderForm(){const top=panel.scrollTop;panel.innerHTML=formHtml();panel.scrollTop=top;hydrate(panel)}
+async function addPhotos(files){
+ const f0=F;readForm();
+ files=files.slice(0,MAXPH-F.photos.length-F.phBusy);if(!files.length)return;
+ F.phBusy+=files.length;rerenderForm();let fail=0;
+ for(const file of files){
+  let id=null;
+  try{const b=await compress(file);id=newId('p');await pPut(id,b);URLS.set(id,URL.createObjectURL(b))}catch(e){id=null;fail++}
+  if(F!==f0){if(id)pDel([id]);continue}
+  F.phBusy--;if(id){F.photos.push(id);F.added.push(id)}
+  readForm();rerenderForm();
+ }
+ if(fail)toast(fail===1?"One photo couldn't be added":fail+" photos couldn't be added");
+}
+panel.addEventListener('change',e=>{if(e.target.id==='f-photos'){const fs=[...e.target.files];e.target.value='';if(fs.length&&F)addPhotos(fs)}});
 async function runLookup(){
  if(sheetMode!=='form')return;
  readForm();
@@ -372,10 +423,12 @@ panel.addEventListener('click',async e=>{
    rerenderForm();return}
   if(t.dataset.adddish){readForm();F.dishes.push({n:'',r:0,note:''});rerenderForm();const ins=panel.querySelectorAll('[data-f="n"]');ins[ins.length-1].focus();return}
   if(t.dataset.rmdish){readForm();F.dishes.splice(+t.dataset.rmdish,1);if(!F.dishes.length)F.dishes.push({n:'',r:0,note:''});rerenderForm();return}
+  if(t.dataset.rmph){readForm();const id=t.dataset.rmph;F.photos=F.photos.filter(x=>x!==id);if(F.added.includes(id)){F.added=F.added.filter(x=>x!==id);pDel([id])}rerenderForm();return}
   if(t.id==='saveBtn')return saveForm(t);
  }
- if(sheetMode==='confirm'&&t.dataset.yes){const id=t.dataset.yes;data.items=data.items.filter(i=>i.id!==id);ui.open=null;closeSheet();commit('Deleted');return}
- if(sheetMode==='restore'&&t.dataset.merge){mergeIn(pendingRestore);closeSheet();return}
+ if(sheetMode==='view'&&t.dataset.vp){stepView(+t.dataset.vp);return}
+ if(sheetMode==='confirm'&&t.dataset.yes){const id=t.dataset.yes;const gone=data.items.find(i=>i.id===id);if(gone)pDel(gone.photos);data.items=data.items.filter(i=>i.id!==id);ui.open=null;closeSheet();commit('Deleted');return}
+ if(sheetMode==='restore'&&t.dataset.merge){t.disabled=true;t.textContent='Restoring…';await mergeIn(pendingRestore);closeSheet();return}
  if(sheetMode==='loc'){
   if(t.dataset.clear){data.from=null;if(ui.sort==='near')ui.sort='new';closeSheet();commit('Location cleared');return}
   if(t.dataset.gps)return useGps(t);
@@ -389,10 +442,12 @@ async function saveForm(btn){
  F.name=F.name.trim();F.city=F.city.trim();
  if(!F.name){err.textContent='Add the restaurant name.';return}
  if(!F.city||!F.state){err.textContent='Add the city and state so you can find it by distance later.';return}
+ if(F.phBusy){err.textContent='Hang on, photos are still being added.';return}
  btn.disabled=true;btn.textContent='Saving…';
  const old=F.id?data.items.find(i=>i.id===F.id):null;
  const it={id:F.id||('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),status:F.status,name:F.name,cuisine:F.cuisine.trim(),price:F.price,address:F.address.trim(),city:F.city,state:F.state,created:old?old.created:Date.now()};
  if(F.why.trim())it.why=F.why.trim();
+ if(F.photos.length)it.photos=F.photos.slice();
  if(F.status==='been'){
   it.date=F.date;it.rating=F.rating||0;
   it.dishes=F.dishes.map(d=>({n:d.n.trim(),r:d.r||0,note:(d.note||'').trim()})).filter(d=>d.n);
@@ -402,11 +457,16 @@ async function saveForm(btn){
  if(F.pick&&F.pick.city===it.city&&F.pick.state===it.state){it.lat=F.pick.lat;it.lon=F.pick.lon}
  else if(old&&old.city===it.city&&old.state===it.state&&typeof old.lat==='number'){it.lat=old.lat;it.lon=old.lon;if(old.approx)it.approx=true}
  else{const g=await geocode(it.city,it.state);if(g){it.lat=g.lat;it.lon=g.lon;if(g.approx)it.approx=true}}
- if(old){['why','dishes','comment','again','date','rating','approx','sample'].forEach(k=>delete old[k]);Object.assign(old,it)}else data.items.push(it);
+ if(old){pDel((old.photos||[]).filter(id=>!F.photos.includes(id)));['why','dishes','comment','again','date','rating','approx','sample','photos'].forEach(k=>delete old[k]);Object.assign(old,it)}else data.items.push(it);
  ui.tab=it.status;ui.open=it.id;saveUi();
- closeSheet();
+ closeSheet(true);
  commit(old?'Updated':'Added '+it.name);
 }
+
+let V=null;
+function viewHtml(){const n=V.ids.length;return '<h2>'+esc(V.name)+'</h2><div class="viewer"><img data-ph="'+esc(V.ids[V.i])+'" alt="Photo '+(V.i+1)+' from '+esc(V.name)+'"></div>'+(n>1?'<p class="pcount">'+(V.i+1)+' of '+n+'</p>':'')+'<div class="btns">'+(n>1?'<button type="button" data-vp="-1">Previous</button><button type="button" data-vp="1">Next</button>':'')+'<button type="button" class="pri" data-close="1">Done</button></div>'}
+function openView(it,i){if(!it.photos||!it.photos.length)return;V={ids:it.photos,i:Math.min(i,it.photos.length-1),name:it.name};openSheet(viewHtml(),'view')}
+function stepView(d){const n=V.ids.length;V.i=(V.i+d+n)%n;panel.innerHTML=viewHtml();hydrate(panel)}
 
 function openLoc(){
  const f=data.from||{};
@@ -434,23 +494,29 @@ async function saveLoc(btn){
 }
 
 /* ---------- backup ---------- */
-function download(){
- const blob=new Blob([JSON.stringify({app:'restaurant-log',v:1,saved:new Date().toISOString(),items:data.items.filter(i=>!i.sample),from:data.from,geo:data.geo},null,1)],{type:'application/json'});
+const toDataUrl=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+async function download(){
+ const items=data.items.filter(i=>!i.sample);const photos={};
+ const ids=items.flatMap(i=>i.photos||[]);
+ if(ids.length)toast('Preparing backup with '+ids.length+' photo'+(ids.length>1?'s':'')+'…');
+ for(const id of ids){try{const b=await pGet(id);if(b)photos[id]=await toDataUrl(b)}catch(e){}}
+ const blob=new Blob([JSON.stringify({app:'restaurant-log',v:2,saved:new Date().toISOString(),items,from:data.from,geo:data.geo,photos})],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='restaurant-log-backup-'+today()+'.json';
  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
  data.lastBackup=Date.now();commit('Backup downloaded');
 }
 let pendingRestore=null;
-function mergeIn(b){
+async function mergeIn(b){
+ let ph=0;if(b.photos)for(const[id,u]of Object.entries(b.photos)){try{if(typeof u!=='string'||!u.startsWith('data:image/'))continue;const blob=await (await fetch(u)).blob();await pPut(id,blob);URLS.delete(id);ph++}catch(e){}}
  const byId=new Map(data.items.filter(i=>!i.sample).map(i=>[i.id,i]));
  let added=0;b.items.forEach(i=>{if(i&&i.id&&i.name){if(!byId.has(i.id))added++;byId.set(i.id,i)}});
  data.items=[...byId.values()];data.geo={...(b.geo||{}),...data.geo};if(!data.from&&b.from)data.from=b.from;
- commit('Restored '+b.items.length+' places'+(added?' ('+added+' new)':''));
+ commit('Restored '+b.items.length+' places'+(added?' ('+added+' new)':'')+(ph?' and '+ph+' photos':''));
 }
 $('#restore').addEventListener('change',async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
  try{const b=JSON.parse(await f.text());const items=Array.isArray(b)?b:b.items;if(!Array.isArray(items))throw 0;
-  pendingRestore={items,geo:b.geo,from:b.from};
+  pendingRestore={items,geo:b.geo,from:b.from,photos:b.photos};
   openSheet('<h2>Restore '+items.length+' places?</h2><p class="hint">They\'ll be added to your list. Places already on your list are replaced with the backup copy.</p><div class="btns"><button type="button" data-close="1">Cancel</button><button type="button" class="pri" data-merge="1">Restore</button></div>','restore');
  }catch(err){toast("That file isn't a restaurant log backup")}
 });
@@ -473,6 +539,7 @@ $('#list').addEventListener('click',e=>{
  const it=data.items.find(i=>i.id===b.dataset.id);if(!it)return;
  const a=b.dataset.act;
  if(a==='toggle'){ui.open=ui.open===it.id?null:it.id;render()}
+ else if(a==='view')openView(it,+b.dataset.i||0);
  else if(a==='edit')openForm(it);
  else if(a==='went')openForm(it,true);
  else if(a==='del')openSheet('<h2>Delete '+esc(it.name)+'?</h2><p class="hint">This removes it and your notes for good.</p><div class="btns"><button type="button" data-close="1">Keep it</button><button type="button" class="pri" data-yes="'+esc(it.id)+'">Delete</button></div>','confirm');
